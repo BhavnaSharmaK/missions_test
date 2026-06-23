@@ -1,0 +1,44 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Python: Current File",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${file}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+    },
+    {
+      "name": "A2A Server",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": [
+        "app.agents.hello_agent.a2a_server:create_app",
+        "--factory",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+      ],
+      "justMyCode": false,
+      "envFile": "${workspaceFolder}/.env",
+    },
+    {
+      "name": "Web UI Server",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": [
+        "app.agents.hello_agent.web_server:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+      ],
+      "justMyCode": false,
+      "envFile": "${workspaceFolder}/.env",
+    },
+  ],
+}

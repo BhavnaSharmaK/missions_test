@@ -1,0 +1,21 @@
+# TODO(@damon): Alerts for A2A / MCP?
+
+# prometheus:
+  # # TODO-ESPRESSO: update this for your DAGs
+  # - name: "airflow-tests-dag-failed-MYTEAM"
+  #   expression: "airflow_dag_last_status{dag_id='REPO_NAME_DAG_NAME_production',status='failed'} > 0"
+  #   # example: if `features` is the name of my DAG (in the infraspec section), this is espresso_features_production
+  #   period: "1m"
+  #   team: # TODO-ESPRESSO: update this for your team
+  #   priority: "p3"
+  #   region: ["us-central1", "us-east4"]
+  #   runbook: "TODO"
+  #   # environment: ["production"]
+  # - name: "airflow-tests-dag-failed-MYTEAM"
+  #   expression: "airflow_dag_last_status{dag_id='REPO_NAME_DAG_NAME_staging',status='failed'} > 0"
+  #   period: "1m"
+  #   team: # TODO-ESPRESSO: update this for your team
+  #   priority: "p5"
+  #   region: ["us-central1", "us-east4"]
+  #   runbook: "TODO"
+  #   environment: ["staging"]

@@ -1,0 +1,165 @@
+[tools]
+uv = "0.11.16"
+python = "3.12.13"
+hadolint = "2.14.0"
+
+[env]
+
+# Format
+
+[tasks."format"]
+description = "Format source files"
+run = """
+uv run ruff check --silent --fix --exit-zero app tests
+uv run ruff format app tests
+"""
+
+# Lints
+
+[tasks."lints:ruff"]
+description = "Ruff lint check"
+run = "uv run ruff check app tests"
+
+[tasks."lints:ty"]
+description = "Ty type check"
+run = "uv run ty check app tests"
+
+[tasks."lints:dockerfile"]
+description = "Lint Dockerfile with hadolint"
+run = "hadolint Dockerfile"
+
+[tasks."lints:opsml"]
+description = "Validates opsml with pyshipt_opsml"
+run = "uv run pyshipt_opsml validate"
+
+[tasks."lints:ci"]
+description = "Run CI lint suite (ruff + ty + dockerfile + opsml)"
+depends = ["lints:ruff", "lints:ty", "lints:dockerfile", "lints:opsml"]
+
+
+# Setup
+
+[tasks."setup:venv"]
+description = "Create relocatable venv and sync frozen prod deps (used in Docker build)"
+run = """
+uv venv --clear --relocatable --no-cache
+uv sync --compile-bytecode --frozen --no-cache --no-dev
+python --version 2>&1 | awk '{split($2,a,"."); print a[1]"."a[2]}' > /py_version
+"""
+
+[tasks."setup:ci"]
+description = "CI setup: create venv and sync frozen deps"
+run = """
+uv venv --clear --no-cache
+uv sync --compile-bytecode --frozen --no-cache --link-mode=copy
+"""
+
+[tasks."setup:local"]
+description = "Local dev setup: sync all extras and dev deps"
+run = "uv sync --all-extras --group dev"
+
+[tasks."setup:uninstall"]
+description = "Remove virtual environment"
+run = """
+if [ -d .venv ]; then
+  echo "setup.uninstall: removing .venv"
+  rm -rf .venv
+else
+  echo "setup.uninstall: no .venv found, nothing to clean up"
+fi
+"""
+
+# OpsML
+
+[tasks."agent:clean"]
+description = "Remove generated OpsML service artifacts before non-live server startup"
+run = "rm -rf app/agent/opsml_service app/agent/opsml.lock"
+
+[tasks."agent:lock"]
+description = "Register the agent from opsmlspec.yaml and refresh checked-in service artifacts"
+run = "uv run pyshipt_opsml lock --path app/agent/opsmlspec.yaml"
+
+[tasks."agent:install"]
+depends = ["agent:lock"]
+description = "Install the agent from opsmlspec.yaml and refresh checked-in service artifacts"
+dir = "app/agent"
+run = "uv run pyshipt_opsml install service"
+
+
+# Environment
+
+[tasks."compose:up"]
+description = "Start project docker resources"
+run = "docker compose up -d"
+
+[tasks."compose:down"]
+description = "Stop and remove project docker resources"
+run = """
+docker compose down -v
+docker images -a | grep "espresso-ai" | tr -s ' ' | cut -d ' ' -f3 | xargs -r docker rmi
+docker image prune -f
+"""
+
+# Test
+
+[tasks."test:unit"]
+description = "Run unit tests with coverage"
+env = { OPSML_OFFLINE = "1", SCOUTER_OFFLINE = "1" }
+run = """
+uv run pytest \
+  --ignore tests/integration \
+  --cov=./app \
+  --cov-report=xml:coverage-report-unit-tests.xml \
+  --junitxml=coverage-junit-unit-tests.xml \
+  --cov-report term
+"""
+
+[tasks."test:integration"]
+description = "Run integration tests"
+run = "uv run pytest tests/integration"
+
+
+# Run
+
+[tasks."eval:google"]
+description = "Run the Google ADK agent through the eval orchestrator (offline; MockConfig)"
+env = { OPSML_OFFLINE = "1", SCOUTER_OFFLINE = "1" }
+run = "uv run python -m app.agent.google.evaluation.evaluate"
+
+
+[tasks."serve:google:cli"]
+description = "Run the Google ADK agent CLI against live servers — set OPSML_TRACKING_URI and SCOUTER_GRPC_URI in your shell"
+run = "uv run python -m app.agent.google \"What should I make for dinner?\""
+
+[tasks."serve:google:fastapi:online"]
+description = "Run the Google ADK agent as a traditional FastAPI app on :8000 (production transport)"
+depends = ["agent:clean"]
+run = "uv run uvicorn app.agent.google.serve.fastapi_app:app --host 0.0.0.0 --port 8000 --log-config log_config.json"
+
+[tasks."serve:google:fastapi:offline"]
+description = "FastAPI surface against MockConfig - local dev without OpsML/Scouter servers"
+depends = ["agent:clean"]
+env = { OPSML_OFFLINE = "1", SCOUTER_OFFLINE = "1" }
+run = "uv run uvicorn app.agent.google.serve.fastapi_app:app --host 0.0.0.0 --port 8000 --log-config log_config.json"
+
+[tasks."serve:google:a2a:online"]
+description = "Run the Google ADK agent over the A2A protocol on :8000 (production transport)"
+depends = ["agent:clean"]
+run = "uv run uvicorn app.agent.google.serve.a2a_app:app --host 0.0.0.0 --port 8000 --log-config log_config.json"
+
+[tasks."serve:google:a2a:offline"]
+description = "A2A surface against MockConfig - local dev without OpsML/Scouter servers"
+depends = ["agent:clean"]
+env = { OPSML_OFFLINE = "1", SCOUTER_OFFLINE = "1" }
+run = "uv run uvicorn app.agent.google.serve.a2a_app:app --host 0.0.0.0 --port 8000 --log-config log_config.json"
+
+[tasks."serve:google:web:online"]
+description = "Run the Google ADK agent behind the ADK Web UI on :8000 (production transport)"
+depends = ["agent:clean"]
+run = "uv run uvicorn app.agent.google.serve.web_app:app --host 0.0.0.0 --port 8000 --log-config log_config.json"
+
+[tasks."serve:google:web:offline"]
+description = "ADK Web UI against MockConfig - local dev without OpsML/Scouter servers"
+depends = ["agent:clean"]
+env = { OPSML_OFFLINE = "1", SCOUTER_OFFLINE = "1" }
+run = "uv run uvicorn app.agent.google.serve.web_app:app --host 0.0.0.0 --port 8000 --log-config log_config.json"

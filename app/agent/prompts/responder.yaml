@@ -1,0 +1,82 @@
+space: espresso
+name: responder_prompt
+prompt:
+  model: google/gemini-flash-lite-latest
+  messages:
+    - "You are the responder agent. The triage agent has already classified the query and stored the route in shared state. If the route is 'dinner', call plan_weeknight_dinner. If the route is 'timeout', call debug_api_timeout. Then write a concise, actionable final answer using the tool result. End with a single short sentence."
+evaluation:
+  alias: responder_evaluation
+  config:
+    sample_ratio: 0.2
+    alert_config:
+      dispatch_config:
+        Slack:
+          channel: "#ai-paltform"
+      schedule: "0 0 * * * *"
+      alert_condition:
+        baseline_value: 0.8
+        alert_threshold: Below
+        delta: null
+  tasks:
+    - task_type: Assertion
+      id: response_is_string
+      context_path: response
+      operator: IsString
+      expected_value: true
+      description: Validate that the responder produced a textual response.
+
+    - task_type: Assertion
+      id: branch_tool_called
+      context_path: tool_call_names
+      operator: ContainsAny
+      expected_value: ["plan_weeknight_dinner", "debug_api_timeout"]
+      description: Validate that the responder invoked one branch tool.
+
+    - task_type: Assertion
+      id: tool_call_trajectory_matches
+      context_path: tool_call_trajectory
+      operator: MatchesRegex
+      expected_value: "^classify_request -> (plan_weeknight_dinner|debug_api_timeout)$"
+      depends_on: ["branch_tool_called"]
+      description: Validate the deterministic classifier-to-branch tool trajectory.
+
+    - task_type: TraceAssertion
+      id: responder_latency_budget
+      operator: LessThan
+      expected_value: 7000.0
+      description: Responder should answer within 7 seconds.
+      assertion:
+        TraceDuration: {}
+
+    - task_type: LLMJudge
+      id: quality_judge
+      context_path: score
+      operator: Equals
+      expected_value: 1
+      description: Use LLM to judge the quality of the response.
+      max_retries: 3
+      prompt:
+        model: google/gemini-flash-lite-latest
+        messages:
+        - |
+          Analyze the sentiment of the provided text and determine if it answers the users question effectively.
+          Respond with 1 if the response is of high quality and effectively addresses the user's question, and 0 if it does not.
+
+          User's question: ${query}
+          Agent's response: ${response}
+        settings:
+          generation_config:
+            thinking_config:
+              thinking_budget: 0
+        response_format:
+          title: EvaluationResponse
+          type: object
+          properties:
+            score:
+              type: integer
+              minimum: 0
+              maximum: 1
+            reason:
+              type: string
+          required: ["score", "reason"]
+          additionalProperties: false

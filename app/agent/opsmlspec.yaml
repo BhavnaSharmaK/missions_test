@@ -1,0 +1,48 @@
+name: "espresso-ai-agent"
+space: "opsml"
+type: Agent
+
+metadata:
+  description: "Interactive support agent for evaluation examples"
+  language: "python"
+  tags: ["interactive", "evaluation", "support"]
+
+service:
+  cards:
+    - alias: triage_prompt
+      path: prompts/triage.yaml
+      registry_type: prompt
+    - alias: responder_prompt
+      path: prompts/responder.yaml
+      registry_type: prompt
+
+  agent:
+    version: "0.3.0"
+    capabilities:
+      streaming: false
+      push_notifications: false
+      extended_agent_card: false
+    default_output_modes: ["text/plain"]
+    default_input_modes: ["text/plain"]
+    description: "Sequential triage -> responder pipeline; classifies the user request then calls the matching domain tool."
+    name: "Interactive Support Agent"
+    skills:
+      - format: a2a
+        id: "interactive_support"
+        name: "Interactive Support"
+        description: "Provides iterative, clarification-driven support for any topic."
+        input_modes: ["text/plain"]
+        output_modes: ["text/plain"]
+        tags: ["support", "interactive"]
+        examples:
+          - "Help me plan a weeknight dinner"
+          - "My API call times out intermittently"
+    supported_interfaces:
+      - protocol_binding: "HTTP+JSON"
+        protocol_version: "0.3.0"
+        url: "http://localhost:8888"
+
+deploy:
+  - environment: "development"
+    urls: ["http://localhost:8888"]
+    healthcheck: "/health"

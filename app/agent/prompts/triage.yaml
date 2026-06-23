@@ -1,0 +1,52 @@
+space: espresso
+name: triage_prompt
+prompt:
+  model: google/gemini-flash-lite-latest
+  messages:
+    - "You are the triage agent in a multi-agent pipeline. Call classify_request exactly once with the user's query. classify_request returns a route field with value 'dinner' or 'timeout'. Do not produce any other tool call. Reply with a single short sentence acknowledging the route; the responder agent will handle the user-facing answer."
+evaluation:
+  alias: triage_evaluation
+  config:
+    sample_ratio: 0.2
+    alert_config:
+      dispatch_config:
+        Slack:
+          channel: "#ai-platform"
+      schedule: "0 0 * * * *"
+      alert_condition:
+        baseline_value: 0.8
+        alert_threshold: Below
+        delta: null
+  tasks:
+    - task_type: Assertion
+      id: classify_request_tool_called
+      context_path: tool_call_names
+      operator: Contains
+      expected_value: classify_request
+      description: Validate that the triage agent invoked classify_request.
+
+    - task_type: Assertion
+      id: triage_route_valid
+      context_path: triage_route
+      operator: ContainsAny
+      expected_value: ["dinner", "timeout"]
+      description: Validate that classify_request produced a recognised route.
+
+    - task_type: TraceAssertion
+      id: classify_tool_span_emitted
+      operator: GreaterThanOrEqual
+      expected_value: 1
+      description: Validate that the span-backed classify_request tool executed.
+      assertion:
+        SpanCount:
+          filter:
+            ByName:
+              name: tool.classify_request
+
+    - task_type: TraceAssertion
+      id: triage_latency_budget
+      operator: LessThan
+      expected_value: 3000.0
+      description: Triage should be fast (under 3 seconds).
+      assertion:
+        TraceDuration: {}

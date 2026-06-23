@@ -1,0 +1,141 @@
+---
+name: lint-test-push
+kind: pipeline
+type: docker
+
+trigger:
+  event:
+    - push
+    - pull_request
+    - tag
+
+staging-trigger: &staging-trigger
+  when:
+    branch:
+      - main
+    event:
+      - push
+      - pull_request
+
+production-trigger: &production-trigger
+  when:
+    ref:
+      include:
+        - refs/tags/v*
+      exclude:
+        - refs/tags/v*-beta*
+    event:
+      include:
+        - tag
+
+steps:
+  - name: lint-and-test-staging
+    <<: *staging-trigger
+    image: pkg.harness.io/p7nidaektwegp3qiqixe1a/devops/rockylinux:nonroot
+    user: root
+    commands:
+      - curl https://mise.run | sh
+      - export PATH="$HOME/.local/bin:$PATH"
+      - mise trust
+      - mise install
+      - mise run setup:ci
+      - mise run lints:ci
+      - mise run test:unit
+      - if [ "$DRONE_BUILD_EVENT" = "push" ]; then mise run agent:lock; fi
+    environment:
+      GITHUB_TOKEN:
+        from_secret: github_token
+      UV_INDEX_SHIPT_HARNESS_USERNAME:
+        from_secret: HARNESS_AR_PYPI_USER
+      UV_INDEX_SHIPT_HARNESS_PASSWORD:
+        from_secret: HARNESS_AR_PYPI_PASS
+      APP_ENV: staging
+
+  - name: lint-and-test-production
+    <<: *production-trigger
+    image: pkg.harness.io/p7nidaektwegp3qiqixe1a/devops/rockylinux:nonroot
+    user: root
+    commands:
+      - curl https://mise.run | sh
+      - export PATH="$HOME/.local/bin:$PATH"
+      - mise trust
+      - mise install
+      - mise run setup:ci
+      - mise run lints:ci
+      - mise run test:unit
+      - mise run agent:install
+    environment:
+      GITHUB_TOKEN:
+        from_secret: github_token
+      UV_INDEX_SHIPT_HARNESS_USERNAME:
+        from_secret: HARNESS_AR_PYPI_USER
+      UV_INDEX_SHIPT_HARNESS_PASSWORD:
+        from_secret: HARNESS_AR_PYPI_PASS
+      APP_ENV: production
+
+  - name: code-analysis
+    image: pkg.harness.io/p7nidaektwegp3qiqixe1a/shipt-docker/sonarqube-drone-plugin-v2
+    environment:
+      SONAR_HOST:
+        from_secret: SONAR_HOST
+      SONAR_TOKEN:
+        from_secret: SONAR_TOKEN
+      GITHUB_TOKEN:
+        from_secret: github_token
+
+  - name: dockerfile-lint
+    image: pkg.harness.io/p7nidaektwegp3qiqixe1a/shipt-docker/hadolint/hadolint:v2.12.0-alpine
+    commands:
+      - hadolint Dockerfile
+
+  - name: docker-prep
+    image: pkg.harness.io/p7nidaektwegp3qiqixe1a/devops/dockerspec
+    pull: always
+
+  - name: docker-build-and-push-staging
+    <<: *staging-trigger
+    # You can remove the Twistlock tag if you do not wish to scan your images for CVEs
+    image: pkg.harness.io/p7nidaektwegp3qiqixe1a/devops/docker:twistlock
+    depends_on:
+      - docker-prep
+      - lint-and-test-staging
+    environment:
+      GITHUB_TOKEN:
+        from_secret: github_token
+      UV_INDEX_SHIPT_HARNESS_USERNAME:
+        from_secret: HARNESS_AR_PYPI_USER
+      UV_INDEX_SHIPT_HARNESS_PASSWORD:
+        from_secret: HARNESS_AR_PYPI_PASS
+      # set to false to fail the build on CVE scan failure
+      IGNORE_SCAN: true
+    settings:
+      target: prod
+      build_args_from_env:
+        - GITHUB_TOKEN
+        - UV_INDEX_SHIPT_HARNESS_USERNAME
+        - UV_INDEX_SHIPT_HARNESS_PASSWORD
+      env_file: docker_args
+
+  - name: docker-build-and-push-production
+    <<: *production-trigger
+    # You can remove the Twistlock tag if you do not wish to scan your images for CVEs
+    image: pkg.harness.io/p7nidaektwegp3qiqixe1a/devops/docker:twistlock
+    depends_on:
+      - docker-prep
+      - lint-and-test-production
+    environment:
+      GITHUB_TOKEN:
+        from_secret: github_token
+      UV_INDEX_SHIPT_HARNESS_USERNAME:
+        from_secret: HARNESS_AR_PYPI_USER
+      UV_INDEX_SHIPT_HARNESS_PASSWORD:
+        from_secret: HARNESS_AR_PYPI_PASS
+      # set to false to fail the build on CVE scan failure
+      IGNORE_SCAN: true
+    settings:
+      target: prod
+      build_args_from_env:
+        - GITHUB_TOKEN
+        - UV_INDEX_SHIPT_HARNESS_USERNAME
+        - UV_INDEX_SHIPT_HARNESS_PASSWORD
+      env_file: docker_args

@@ -1,0 +1,106 @@
+[project]
+name = "espresso-ai" # TODO-ESPRESSO: Change this to the name of your project
+version = "0.1.0"    # TODO-ESPRESSO: Update the version as needed
+description = ""     # TODO-ESPRESSO: Provide a description of your project
+
+# TODO-ESPRESSO: Update with your team name (not used for alerting or Slack - this is just informative and should also be in README.md)
+# Example:
+authors = [{ name = "AI Platform Team - #ask-machine-learning" }]
+
+requires-python = ">=3.12,<3.13"
+
+dependencies = [
+    "a2a-sdk>=0.3.25,<0.4",
+    "fastapi[standard]>=0,<=1.0.0",
+    "google-adk[a2a,extensions]>=1.28.0,<=2.0.0",
+    "prometheus-fastapi-instrumentator>=7.1.0,<=8.0.0",
+    "pyshipt>=4.4.0,<=5.0.0",
+    "pydantic-settings>=2.0.0",
+    "pyshipt-opsml>=0.34.2",
+]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[dependency-groups]
+dev = [
+    "coverage[toml]>=7.13.2",
+    "pytest>=9.0.2",
+    "pytest-cov>=7.0.0",
+    "ruff>=0.14.14",
+    "ty>=0.0.14",
+    "types-pyyaml>=6.0.12.20250915",
+]
+
+
+[[tool.uv.index]]
+# Access Shipt's private Artifactory remote PyPi repository. It serves as a caching proxy.
+# Generate Identity Token in Artifactory and use it as password and then have these ENV's set:
+# export UV_INDEX_SHIPT_HARNESS_USERNAME=${HARNESS_AR_PYPI_USER}
+# export UV_INDEX_SHIPT_HARNESS_PASSWORD=${HARNESS_AR_PYPI_PASS}
+# 👇🏼 shipt-harness should match the name of the environment variable 👆🏼
+name = "shipt-harness"
+url = "https://pkg.harness.io/pkg/P7NidaekTweGP3QiQixe1A/pypi-virtual/python/simple"
+authenticate = "always"
+publish-url = "https://pkg.harness.io/pkg/P7NidaekTweGP3QiQixe1A/pypi-local"
+default = true
+
+[tool.coverage.paths]
+source = ["app", "*/site-packages"]
+
+[tool.coverage.run]
+branch = true
+source = ["app"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 75
+
+[tool.pytest.ini_options]
+log_cli = true
+log_cli_level = "INFO"
+
+[tool.ty]
+[tool.ty.environment]
+python-version = "3.12"
+
+[tool.ruff]
+
+# Global settings
+line-length = 120
+
+target-version = "py312"
+
+# If you want to ignore folders, put them here
+exclude = [] # e.g., ["migrations", "build", ".venv"]
+
+[tool.ruff.lint]
+
+# allows us to use preview rules like PLC1901
+# https://docs.astral.sh/ruff/rules/compare-to-empty-string/
+preview = true
+
+# Allow unused variables when underscore-prefixed.
+dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
+
+ignore = ["A003"] #, "DTZ005", "DTZ011"]
+
+# Allow autofix for all enabled rules (when `--fix`) is provided.
+fixable = ["ALL"] # assumes all rules that support autofix are eligible.
+unfixable = [ # add more if you hit false positives in your codebase
+    "F401",   # unused imports (sometimes kept for typing/side-effects)
+    "SIM",    # some simplify transforms can hurt readability
+    "ERA001", # commented-out code (subjective; easy to lose context)
+]
+
+[tool.ruff.lint.mccabe]
+# Unlike Flake8, default to a complexity level of 10.
+max-complexity = 10
+
+[tool.ruff.lint.pydocstyle]
+convention = "google" # Accepts: "google", "numpy", or "pep257".
+
+[tool.ruff.lint.per-file-ignores]
+# Ignore specific rules in this section
+"stubs/**/*" = ["D"]
+"tests/**/*.py" = ["D"]

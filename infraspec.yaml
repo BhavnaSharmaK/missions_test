@@ -1,0 +1,67 @@
+language: python
+# team: CHANGE_ME # TODO-ESPRESSO: update team. Use '/directory teams` in slack to find valid team names
+team: ai-platform
+metadata:
+  description: An example AI project
+deploy:
+  pipeline: harness
+  chart: default
+  group: ml
+  environments:
+    - name: production
+      # TODO-ESPRESSO: remove the disabled line when you're ready to deploy your
+      # API to prod.
+      disabled: true
+      releaseStrategy:
+        tagFormat: semver
+    - name: staging
+      # TODO-ESPRESSO: remove the disabled line when you're ready to deploy your
+      # API to staging.
+      disabled: true
+      releaseStrategy:
+        branch: main
+  deployLocations:
+    - provider: gcp
+      region: us-central1
+    # - provider: gcp
+    #   region: us-east4
+  # notify:
+  #   channel: team-delivery-deployments
+  #   emoji: excellent-fingers
+roles:
+  webservers:
+    - name: api
+      routes:
+        - subdomain: api  # TODO-ESPRESSO: update subdomain for your service
+      apiSpec: https://your-agent.ml.us-central1.shipt.com/openapi.json  # TODO-ESPRESSO: OpenAPI schema lives at /openapi.json (FastAPI variant)
+      replicaCount: 1
+      # Default deployment is the FastAPI surface (this command).
+      # To deploy as A2A instead, swap to:
+      #   command: "uvicorn app.agent.google.serve.a2a_app:app --host 0.0.0.0 --port 8000 --log-config log_config.json"
+      # To deploy the ADK Web UI surface instead, swap to:
+      #   command: "uvicorn app.agent.google.serve.web_app:app --host 0.0.0.0 --port 8000 --log-config log_config.json"
+      # ADK Web UI is experimental and the default session store is in-memory.
+      # See README "Production Notes" before enabling for staging or production.
+      command: "uvicorn app.agent.google.serve.fastapi_app:app --host 0.0.0.0 --port 8000 --log-config log_config.json"
+      healthcheck: /health
+      port: 8000
+      resources:
+        requests:
+          cpu: 100m
+          memory: 1Gi
+        limits:
+          memory: 1Gi
+      telemetry:
+        prometheus:
+          enabled: true
+          port: 8000
+
+  # schedule:
+  #   - name: features
+  #     command: python -m app.jobs.features
+  #     cron: 0 * * * *
+  #     concurrency: FORBID
+  #     resources:
+  #       cpu: 100m
+  #       memory: 100Mi
+  #     telemetry:

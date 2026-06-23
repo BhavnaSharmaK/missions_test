@@ -1,0 +1,4 @@
+failure-threshold: info
+format: tty
+ignored:
+  - DL3041 # Specify version with `dnf/microdnf install -y <package>-<version>`

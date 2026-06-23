@@ -1,0 +1,3 @@
+/terraform/*/dba.tf @shipt/dba
+# TODO-ESPRESSO: add team. Use https://github.com/orgs/shipt/teams to find valid team names
+# * @shipt/<your team here>
